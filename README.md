@@ -48,3 +48,7 @@ the project folder:
 ## Notes
 
 About the commit dates: I began this project in October 2026 and restarted it in a clean repository on November 9 after reducing the scope. Work carried over from the first version is dated approximately when I originally did it.
+
+## AI Use
+
+How AI was used: I built the core with guidance and example code from Claude, which also designed the tests. Claude designed the window's code, and I directed its layout and features.
