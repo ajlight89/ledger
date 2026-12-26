@@ -44,3 +44,7 @@ the project folder:
 - `tests/` holds the automated tests for the core, the menu and the window,
   plus a manual checklist for the window (`gui_checklist.md`).
 - `sample.csv` holds fake transactions for trying the CSV import.
+
+## Notes
+
+About the commit dates: I began this project in October 2026 and restarted it in a clean repository on November 9 after reducing the scope. Work carried over from the first version is dated approximately when I originally did it.
