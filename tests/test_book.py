@@ -5,6 +5,7 @@ import unittest
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
 from ledger.core.accounts import CheckingAccount, CreditCardAccount, SavingsAccount
 from ledger.core.book import Book
@@ -13,6 +14,7 @@ from ledger.core.exceptions import (
     AccountNotEmptyError,
     DuplicateAccountError,
     InsufficientFundsError,
+    StorageError,
 )
 from ledger.core.money import Money
 from ledger.core.storage import load_book, save_book
@@ -113,3 +115,68 @@ class TestSaveAndLoad(unittest.TestCase):
     def test_a_file_without_an_archived_list_still_loads(self) -> None:
         book = Book.from_dict({"accounts": []})
         self.assertEqual(book.archived_accounts, ())
+
+    def test_original_file_survives_a_failed_save(self) -> None:
+        """A failed replacement must leave the original ledger untouched."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "ledger.json"
+
+        book = Book()
+        checking = book.add_account(CheckingAccount("Checking", OPENED))
+        checking.deposit(Money(100), OPENED, Category.INCOME, "Paycheck")
+        save_book(book, path)
+
+        original_contents = path.read_text(encoding="utf-8")
+
+        with (
+            patch.object(
+                Path,
+                "replace",
+                side_effect=OSError("Simulated power failure"),
+            ),
+            self.assertRaises(StorageError),
+        ):
+            save_book(Book(), path)
+
+        self.assertEqual(
+            path.read_text(encoding="utf-8"),
+            original_contents,
+        )
+
+    def test_temporary_file_is_removed_after_failed_save(self) -> None:
+        """An unsuccessful save should clean up its temporary file."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "ledger.json"
+
+        with (
+            patch.object(
+                Path,
+                "replace",
+                side_effect=OSError("Simulated failure"),
+            ),
+            self.assertRaises(StorageError),
+        ):
+            save_book(Book(), path)
+
+        temp_path = path.with_suffix(".json.tmp")
+        self.assertFalse(temp_path.exists())
+
+    def test_failed_first_save_does_not_create_ledger(self) -> None:
+        """A failed first save must not leave an incomplete ledger."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "ledger.json"
+
+        with (
+            patch.object(
+                Path,
+                "replace",
+                side_effect=OSError("Simulated failure"),
+            ),
+            self.assertRaises(StorageError),
+        ):
+            save_book(Book(), path)
+
+        self.assertFalse(path.exists())
