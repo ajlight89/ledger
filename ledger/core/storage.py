@@ -12,16 +12,38 @@ DATA_PATH = Path.home() / "Ledger" / "ledger.json"
 
 
 def save_book(book: Book, path: Path = DATA_PATH) -> None:
-    """Write the book to path as JSON, creating its folder if needed.
+    """Safely write the book to path using atomic file replacement.
 
     A file system error raises StorageError.
     """
+    temp_path = path.with_suffix(path.suffix + ".tmp")
+
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w", encoding="utf-8") as file:
+
+        # Write the new data to a separate temporary file.
+        with temp_path.open("w", encoding="utf-8") as file:
             json.dump(book.to_dict(), file, indent=2)
+            file.flush()
+
+            # Request that the operating system flush file data to disk.
+            import os
+
+            os.fsync(file.fileno())
+
+        # Replace the original only after the temporary file is complete.
+        temp_path.replace(path)
+
     except OSError as err:
         raise StorageError(f"Ledger could not save your data to {path}.") from err
+
+    finally:
+        # Clean up an incomplete temp file if one remains.
+        try:
+            if temp_path.exists():
+                temp_path.unlink()
+        except OSError:
+            pass
 
 
 def load_book(path: Path = DATA_PATH) -> Book:
